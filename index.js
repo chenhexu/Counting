@@ -11,6 +11,20 @@ const TOKEN2 = process.env.DISCORD_TOKEN_ACCOUNT2;
 const TOKEN3 = process.env.DISCORD_TOKEN_ACCOUNT3;
 const TOKEN4 = process.env.DISCORD_TOKEN_ACCOUNT4;
 
+/**
+ * Enabled accounts: comma/space-separated list of account numbers (1-4).
+ * Only these accounts will be used; others are skipped even if their tokens are set.
+ * Default: all available (1-4 with tokens set).
+ * Example: ENABLED_ACCOUNTS=1,3,4 to use only accounts 1, 3, and 4.
+ */
+function parseEnabledAccounts() {
+  const raw = String(process.env.ENABLED_ACCOUNTS ?? '').trim();
+  if (!raw) return null; // null = use all available tokens
+  const nums = raw.split(/[,\s]+/).map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 4);
+  return nums.length > 0 ? new Set(nums) : null;
+}
+const ENABLED_ACCOUNTS = parseEnabledAccounts();
+
 const VERBOSE =
   process.env.LOG_VERBOSE === '1' ||
   process.env.LOG_VERBOSE === 'true' ||
@@ -210,13 +224,13 @@ function normalizeChannelId(raw) {
 
 const CHANNEL_ID = normalizeChannelId(process.env.CHANNEL_ID);
 
-const needToken1 = COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4;
-const needToken2 = COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4;
-const needToken3 = COUNTING_ACCOUNT_ONLY === 3;
-const needToken4 = COUNTING_ACCOUNT_ONLY === 4;
-/** When TOKEN3/TOKEN4 are provided and COUNTING_ACCOUNT_ONLY is 0 (all) or their index, activate rotation. */
-const USE_ACCOUNT3 = Boolean(TOKEN3) && (COUNTING_ACCOUNT_ONLY === 0 || COUNTING_ACCOUNT_ONLY === 3);
-const USE_ACCOUNT4 = Boolean(TOKEN4) && (COUNTING_ACCOUNT_ONLY === 0 || COUNTING_ACCOUNT_ONLY === 4);
+const needToken1 = COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1));
+const needToken2 = COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2));
+const needToken3 = COUNTING_ACCOUNT_ONLY === 3 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(3));
+const needToken4 = COUNTING_ACCOUNT_ONLY === 4 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(4));
+/** When TOKEN3/TOKEN4 are provided and enabled, and COUNTING_ACCOUNT_ONLY is 0 (all) or their index, activate rotation. */
+const USE_ACCOUNT3 = Boolean(TOKEN3) && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(3)) && (COUNTING_ACCOUNT_ONLY === 0 || COUNTING_ACCOUNT_ONLY === 3);
+const USE_ACCOUNT4 = Boolean(TOKEN4) && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(4)) && (COUNTING_ACCOUNT_ONLY === 0 || COUNTING_ACCOUNT_ONLY === 4);
 if ((needToken1 && !TOKEN1) || (needToken2 && !TOKEN2) || (needToken3 && !TOKEN3) || (needToken4 && !TOKEN4) || !CHANNEL_ID) {
   const missingVars = [];
   if (needToken1 && !TOKEN1) missingVars.push('DISCORD_TOKEN_ACCOUNT1');
@@ -256,6 +270,21 @@ let channel1;
 let channel2;
 let channel3;
 let channel4;
+
+/**
+ * Builds a list of enabled accounts in numeric order based on ENABLED_ACCOUNTS.
+ * Returns [{num: 1, client: client1, channel: null}, ...] filtered to enabled.
+ * Called once after all channels are fetched.
+ */
+function getEnabledAccountsList() {
+  const accounts = [];
+  if (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1)) accounts.push({ num: 1, client: client1, channel: channel1, tag: client1.user?.tag });
+  if (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2)) accounts.push({ num: 2, client: client2, channel: channel2, tag: client2.user?.tag });
+  if (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(3)) accounts.push({ num: 3, client: client3, channel: channel3, tag: client3.user?.tag });
+  if (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(4)) accounts.push({ num: 4, client: client4, channel: channel4, tag: client4.user?.tag });
+  return accounts;
+}
+
 let posting = false;
 /** If a message tried to trigger send while await ch.send() was in flight, run again after. */
 let deferredTryPost = false;
@@ -979,11 +1008,13 @@ async function tryPostNext(reason = '') {
   }
 
   const next = lastValid + 1;
+  const enabledAccounts = getEnabledAccountsList();
+  const numEnabled = enabledAccounts.length;
 
   // Pair-burst mode: 4 accounts → send 2 numbers per cycle.
   // Pair A (acc1+acc2) handles numbers where floor((next-1)/2) is even;
   // Pair B (acc3+acc4) handles odd. Within each pair: send first, wait PAIR_INNER_MS, send second.
-  if (USE_ACCOUNT4 && COUNTING_ACCOUNT_ONLY === 0) {
+  if (USE_ACCOUNT4 && COUNTING_ACCOUNT_ONLY === 0 && numEnabled === 4) {
     const pairId = Math.floor((next - 1) / 2) % 2;
     const [chA, whoA, chB, whoB] = pairId === 0
       ? [channel1, client1.user.tag, channel2, client2.user.tag]
@@ -1031,6 +1062,7 @@ async function tryPostNext(reason = '') {
     return;
   }
 
+  // Single account or regular multi-account rotation (3 or 2 accounts, or COUNTING_ACCOUNT_ONLY set).
   let ch;
   let who;
   if (COUNTING_ACCOUNT_ONLY === 1) {
@@ -1045,13 +1077,20 @@ async function tryPostNext(reason = '') {
   } else if (COUNTING_ACCOUNT_ONLY === 4) {
     ch = channel4;
     who = client4.user.tag;
-  } else if (USE_ACCOUNT3) {
-    const slot = (next - 1) % 3;
-    ch = [channel1, channel2, channel3][slot];
-    who = [client1.user.tag, client2.user.tag, client3.user.tag][slot];
+  } else if (numEnabled > 1) {
+    // Multi-account rotation: use enabled accounts list
+    const slot = (next - 1) % numEnabled;
+    const acc = enabledAccounts[slot];
+    ch = acc.channel;
+    who = acc.tag;
+  } else if (numEnabled === 1) {
+    // Fallback: only 1 account enabled
+    const acc = enabledAccounts[0];
+    ch = acc.channel;
+    who = acc.tag;
   } else {
-    ch = next % 2 === 1 ? channel1 : channel2;
-    who = next % 2 === 1 ? client1.user.tag : client2.user.tag;
+    L('ERROR: no enabled accounts!');
+    return;
   }
 
   posting = true;
