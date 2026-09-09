@@ -1272,13 +1272,13 @@ async function runWarmup() {
 
 async function start() {
   L('channel', CHANNEL_ID);
-  if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4) channel1 = await client1.channels.fetch(CHANNEL_ID);
-  if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4) channel2 = await client2.channels.fetch(CHANNEL_ID);
+  if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1))) channel1 = await client1.channels.fetch(CHANNEL_ID);
+  if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2))) channel2 = await client2.channels.fetch(CHANNEL_ID);
   if (USE_ACCOUNT3) channel3 = await client3.channels.fetch(CHANNEL_ID);
   if (USE_ACCOUNT4) channel4 = await client4.channels.fetch(CHANNEL_ID);
   if (
-    (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && (!channel1 || typeof channel1.send !== 'function')) ||
-    (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && (!channel2 || typeof channel2.send !== 'function')) ||
+    (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1)) && (!channel1 || typeof channel1.send !== 'function')) ||
+    (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2)) && (!channel2 || typeof channel2.send !== 'function')) ||
     (USE_ACCOUNT3 && (!channel3 || typeof channel3.send !== 'function')) ||
     (USE_ACCOUNT4 && (!channel4 || typeof channel4.send !== 'function'))
   ) {
@@ -1286,8 +1286,8 @@ async function start() {
     process.exit(1);
   }
   const activeTag = [
-    ...(COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 ? [client1.user.tag] : []),
-    ...(COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 ? [client2.user.tag] : []),
+    ...(COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1)) ? [client1.user.tag] : []),
+    ...(COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2)) ? [client2.user.tag] : []),
     ...(USE_ACCOUNT3 ? [client3.user.tag] : []),
     ...(USE_ACCOUNT4 ? [client4.user.tag] : []),
   ].join(' + ');
@@ -1380,8 +1380,8 @@ async function start() {
 }
 
 const readyPromises = [];
-if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4) readyPromises.push(new Promise((resolve) => client1.once('ready', resolve)));
-if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4) readyPromises.push(new Promise((resolve) => client2.once('ready', resolve)));
+if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1))) readyPromises.push(new Promise((resolve) => client1.once('ready', resolve)));
+if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2))) readyPromises.push(new Promise((resolve) => client2.once('ready', resolve)));
 if (USE_ACCOUNT3) readyPromises.push(new Promise((resolve) => client3.once('ready', resolve)));
 if (USE_ACCOUNT4) readyPromises.push(new Promise((resolve) => client4.once('ready', resolve)));
 
@@ -1392,7 +1392,7 @@ Promise.all(readyPromises)
     process.exit(1);
   });
 
-if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1) client1.login(TOKEN1);
-if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2) client2.login(TOKEN2);
+if (COUNTING_ACCOUNT_ONLY !== 2 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN1 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(1))) client1.login(TOKEN1);
+if (COUNTING_ACCOUNT_ONLY !== 1 && COUNTING_ACCOUNT_ONLY !== 3 && COUNTING_ACCOUNT_ONLY !== 4 && TOKEN2 && (!ENABLED_ACCOUNTS || ENABLED_ACCOUNTS.has(2))) client2.login(TOKEN2);
 if (USE_ACCOUNT3 && TOKEN3) client3.login(TOKEN3);
 if (USE_ACCOUNT4 && TOKEN4) client4.login(TOKEN4);
